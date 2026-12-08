@@ -1,0 +1,116 @@
+{
+  "$schema": "../../schemas/retractions.schema.json",
+  "schema_version": "1.0",
+  "global_allowed_context": [
+    "~~",
+    "[retracted]",
+    "[narrowed]",
+    "[superseded]",
+    "[corrected]",
+    "retracted",
+    "narrowed",
+    "superseded",
+    "was wrong",
+    "correction:",
+    "scope narrowed"
+  ],
+  "exempt_files": [
+    "retractions.json",
+    "broken_demo/*"
+  ],
+  "count_config": {
+    "enabled": true,
+    "catalog_file": "METHODOLOGY_CATALOG.md",
+    "catalog_heading_regex": "^## (\\d+)\\s*[·.:-]",
+    "max_exceptions": 10,
+    "exceptions": [
+      {
+        "file": "CHANGELOG.md",
+        "phrase": "four cases",
+        "reason": "Historical v0.2 milestone note documenting cases 1-4 before cases 5-6 were audited."
+      }
+    ]
+  },
+  "entries": [
+    {
+      "id": "unmatched-batch-speedup",
+      "category": "retraction",
+      "claim": "Early v0.1 run reported a 2.03x speedup without matching evaluator batch sizes.",
+      "replacement": "With matched batch sizes (B=64), latency speedup is 1.06x; energy reduction remains intact.",
+      "forbidden_patterns": [
+        "2.03x speedup",
+        "2.03x faster without budget matching",
+        "over 2x wall-clock speedup"
+      ],
+      "context_lines": 3,
+      "scan": true,
+      "date": "2026-02-04",
+      "source": "BENCHMARKS.md"
+    },
+    {
+      "id": "unmatched-batch-speedup-alias",
+      "category": "retraction",
+      "same_claim": "unmatched-batch-speedup",
+      "claim": "Alternate phrasing of the unmatched batch speedup claim ('twice the throughput').",
+      "replacement": "Matched-batch throughput is 1.06x.",
+      "forbidden_patterns": [
+        "twice the throughput at equal accuracy"
+      ],
+      "context_lines": 2,
+      "scan": true,
+      "date": "2026-02-04",
+      "source": "README.md"
+    },
+    {
+      "id": "local-bptt-free-claim",
+      "category": "retraction",
+      "claim": "Diagonal SSM baseline was described as 'BPTT-free local learning'.",
+      "replacement": "The parallel scan computes exact reverse-mode BPTT gradients; the truly local path is forward eligibility.",
+      "forbidden_patterns": [
+        "bptt-free local learning",
+        "bptt-free ssm baseline"
+      ],
+      "context_lines": 3,
+      "scan": true,
+      "date": "2026-02-09",
+      "source": "METHODOLOGY_CATALOG.md"
+    },
+    {
+      "id": "zero-quant-loss-imagenet",
+      "category": "retraction",
+      "claim": "Initial table listed zero quantization drop at 2-bit weights on ImageNet-1k.",
+      "replacement": "2-bit weights incur a -4.8% top-1 drop; lossless threshold starts at 4-bit weights / 8-bit states.",
+      "forbidden_patterns": [
+        "zero accuracy loss at 2-bit on imagenet"
+      ],
+      "context_lines": 3,
+      "scan": true,
+      "date": "2026-02-14",
+      "source": "BENCHMARKS.md"
+    },
+    {
+      "id": "synthetic-dvs-proxy-scope",
+      "category": "narrowing",
+      "claim": "Event-suppression accuracy headline was written as general aerial tracking performance.",
+      "replacement": "Headline holds cleanly for synthetic input SynOps reduction (-52.8%); real DVS flight evaluation remains pending.",
+      "forbidden_patterns": [
+        "proven on live flight dvs hardware"
+      ],
+      "context_lines": 3,
+      "scan": true,
+      "date": "2026-02-19",
+      "source": "README.md"
+    },
+    {
+      "id": "untrained-seed-variance",
+      "category": "narrowing",
+      "claim": "Seed stability bound was restricted to 6 deterministic evaluation seeds.",
+      "replacement": "Confidence interval is scoped to 6 seeds; larger sweep requires cluster run.",
+      "forbidden_patterns": [],
+      "scan": false,
+      "scan_disabled_reason": "Numeric seed counts (e.g., 6 seeds) are too common in general prose and produce false positives; tracked manually.",
+      "date": "2026-02-22",
+      "source": "METHODOLOGY_CATALOG.md"
+    }
+  ]
+}
