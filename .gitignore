@@ -1,0 +1,19 @@
+# Byte-compiled / caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# Virtual environments & editor/OS files
+.venv/
+venv/
+.DS_Store
+Thumbs.db
+
+# Output artifacts
+*.sarif
+report.json
