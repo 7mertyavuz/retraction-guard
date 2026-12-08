@@ -1,0 +1,75 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/7mertyavuz/retraction-guard/main/schemas/retractions.schema.json",
+  "title": "retraction-guard Registry Schema",
+  "description": "Schema for machine-verifiable retracted and narrowed research claims.",
+  "type": "object",
+  "required": ["entries"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "schema_version": { "type": "string", "default": "1.0" },
+    "global_allowed_context": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Tags/markers that explicitly mark a match as historical or retracted."
+    },
+    "exempt_files": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Glob patterns for Markdown files excluded from scanning."
+    },
+    "count_config": {
+      "type": "object",
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "catalog_file": { "type": ["string", "null"] },
+        "catalog_heading_regex": { "type": "string" },
+        "max_exceptions": { "type": "integer", "minimum": 0, "default": 10 },
+        "exceptions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["file", "phrase", "reason"],
+            "properties": {
+              "file": { "type": "string" },
+              "phrase": { "type": "string" },
+              "reason": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "category", "claim", "replacement"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "category": { "type": "string", "enum": ["retraction", "narrowing"] },
+          "claim": { "type": "string", "minLength": 1 },
+          "replacement": { "type": "string" },
+          "forbidden_patterns": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "forbidden_regex": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "allowed_context": {
+            "type": "array",
+            "items": { "type": "string" }
+          },
+          "context_lines": { "type": "integer", "minimum": 0, "default": 3 },
+          "scan": { "type": "boolean", "default": true },
+          "scan_disabled_reason": { "type": "string" },
+          "same_claim": { "type": ["string", "null"] },
+          "date": { "type": "string" },
+          "commit": { "type": "string" },
+          "source": { "type": "string" }
+        }
+      }
+    }
+  }
+}
