@@ -1,0 +1,7 @@
+- id: retraction-guard
+  name: retraction-guard (unlabeled claim residue & count consistency)
+  description: Scan Markdown documentation for unlabeled retracted claims and drifted canonical counts.
+  entry: retraction-guard check --registry retractions.json
+  language: python
+  pass_filenames: false
+  types: [markdown]
