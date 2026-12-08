@@ -1,0 +1,17 @@
+cff-version: 1.2.0
+message: "If you use retraction-guard in research or open-source workflows, please cite it using this metadata."
+title: "retraction-guard: Zero-Dependency CI Gate for Retracted-Claim Residue and Canonical Count Consistency"
+type: software
+authors:
+  - family-names: Yavuz
+    given-names: Hasan Mert
+    email: 223323607+7mertyavuz@users.noreply.github.com
+repository-code: "https://github.com/7mertyavuz/retraction-guard"
+license: MIT
+version: "0.1.0"
+keywords:
+  - open-science
+  - reproducibility
+  - documentation
+  - ci-cd
+  - sarif
