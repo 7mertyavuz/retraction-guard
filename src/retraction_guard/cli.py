@@ -11,6 +11,7 @@ from typing import Sequence
 
 from . import __version__
 from .counts import scan_files_for_counts
+from .fixer import apply_patches, generate_patches
 from .models import CheckReport
 from .registry import (
     compute_canonical_counts,
@@ -162,6 +163,50 @@ def _cmd_stats(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_fix(args: argparse.Namespace) -> int:
+    reg_path, reg = _load_and_validate(args.registry)
+    root = _resolve_root(reg_path, args.root)
+    files = discover_markdown_files(root, reg.exempt_files)
+    findings = list(scan_files_for_residue(root, files, reg))
+
+    try:
+        canonical = compute_canonical_counts(reg, root=root)
+    except ValueError as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+
+    if not args.no_counts and reg.count_config.enabled:
+        findings.extend(scan_files_for_counts(root, files, canonical, reg.count_config))
+
+    findings.sort(key=lambda f: (f.file, f.line, f.rule_id))
+    patches = generate_patches(root, findings, reg, canonical)
+
+    if not patches:
+        print("OK: No fixable residue or count-drift violations found.")
+        return 0
+
+    diff_output = "\n".join(p.unified_diff.rstrip("\n") for p in patches)
+    if args.output:
+        out_path = Path(args.output)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(diff_output + "\n", encoding="utf-8")
+    else:
+        print(diff_output)
+
+    total_fixes = sum(p.applied_fixes for p in patches)
+    if args.apply:
+        written = apply_patches(root, patches)
+        print(f"\nAPPLIED: {total_fixes} fix(es) across {written} file(s).", file=sys.stderr)
+        return 0
+
+    print(
+        f"\nDRY-RUN: {total_fixes} fix(es) proposed across {len(patches)} file(s). "
+        "Re-run with --apply to write changes.",
+        file=sys.stderr,
+    )
+    return 1
+
+
 def _cmd_init(args: argparse.Namespace) -> int:
     out_path = Path(args.output)
     if out_path.exists() and not args.force:
@@ -219,6 +264,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_stats.add_argument("--root", default=None, help="Optional root for markdown and catalog discovery.")
     p_stats.add_argument("--format", choices=("terminal", "json"), default="terminal")
     p_stats.set_defaults(func=_cmd_stats)
+
+    p_fix = sub.add_parser(
+        "fix",
+        help="Generate reviewable unified diffs (or --apply) for residue & count violations.",
+    )
+    p_fix.add_argument("--registry", required=True, help="Path to retractions JSON registry.")
+    p_fix.add_argument("--root", default=None, help="Repository root to scan (defaults to registry parent).")
+    p_fix.add_argument("--apply", action="store_true", help="Write fixes to disk (default: dry-run diff only).")
+    p_fix.add_argument("--output", default=None, help="Optional file path to write the unified diff.")
+    p_fix.add_argument("--no-counts", action="store_true", help="Skip canonical count consistency fixes.")
+    p_fix.set_defaults(func=_cmd_fix)
 
     p_init = sub.add_parser("init", help="Create a starter retractions.json registry.")
     p_init.add_argument("--output", default="retractions.json", help="Output JSON path (default: retractions.json).")
