@@ -89,7 +89,14 @@ retraction-guard self-test --registry examples/ml-benchmark-paper/retractions.js
 
 # Print canonical counts and explicit scan-coverage ledger
 retraction-guard stats --registry examples/ml-benchmark-paper/retractions.json --root examples/ml-benchmark-paper
+
+# Generate a reviewable preserve-don't-erase unified diff (dry-run by default; pass --apply to write)
+retraction-guard fix --registry examples/ml-benchmark-paper/retractions.json --root examples/broken_demo
 ```
+
+### 3. Zero-Install Browser Playground
+
+Open [`docs/demo.html`](docs/demo.html) directly in any browser (or enable GitHub Pages) to paste Markdown + `retractions.json`, inspect table-row-isolated residue findings, and preview one-click preserve-don't-erase fixes with zero installation.
 
 ---
 

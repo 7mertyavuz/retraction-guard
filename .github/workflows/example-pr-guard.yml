@@ -1,0 +1,26 @@
+# Copy this file into your repository's `.github/workflows/` directory to get
+# automatic PR inline annotations and SARIF Code Scanning alerts on every PR.
+name: Retraction Guard (PR Check)
+
+on:
+  pull_request:
+    paths:
+      - "**/*.md"
+      - "docs/retractions.json"
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  retraction-guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check docs for unlabeled retractions & count drift
+        uses: 7mertyavuz/retraction-guard@main
+        with:
+          registry: docs/retractions.json
+          format: github
+          run-self-test: "true"
