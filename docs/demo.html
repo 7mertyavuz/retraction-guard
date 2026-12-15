@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>retraction-guard — Live Browser Playground</title>
+  <style>
+    :root { --bg: #0d1117; --card: #161b22; --border: #30363d; --text: #e6edf3; --muted: #8b949e; --red: #f85149; --green: #3fb950; --blue: #58a6ff; --yellow: #d29922; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+    header { padding: 20px 28px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    header h1 { margin: 0; font-size: 1.35rem; }
+    header span { color: var(--muted); font-size: 0.9rem; }
+    main { max-width: 1280px; margin: 0 auto; padding: 20px 28px 40px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 14px; display: flex; flex-direction: column; }
+    .panel h2 { margin: 0 0 8px; font-size: 0.95rem; color: var(--blue); display: flex; justify-content: space-between; }
+    textarea { width: 100%; min-height: 250px; background: #0b0f14; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 10px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; resize: vertical; }
+    .toolbar { display: flex; gap: 10px; margin: 16px 0; flex-wrap: wrap; }
+    button { background: #238636; color: #fff; border: 1px solid rgba(255,255,255,0.12); padding: 8px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 0.9rem; }
+    button.secondary { background: #21262d; color: var(--text); }
+    button:hover { filter: brightness(1.1); }
+    .results { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-top: 10px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 0.78rem; font-weight: 600; }
+    .badge.fail { background: rgba(248,81,73,0.18); color: var(--red); }
+    .badge.pass { background: rgba(63,185,80,0.18); color: var(--green); }
+    .finding { border-left: 3px solid var(--red); padding: 8px 12px; margin: 10px 0; background: #0b0f14; border-radius: 0 6px 6px 0; font-size: 0.88rem; }
+    .finding code { color: var(--yellow); }
+    pre { background: #0b0f14; padding: 12px; border-radius: 6px; overflow-x: auto; font-size: 0.83rem; border: 1px solid var(--border); }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>retraction-guard <span style="color:#58a6ff">Live Playground</span></h1>
+      <span>Zero-install client-side scanner for unlabeled retracted claims &amp; canonical count drift</span>
+    </div>
+    <span>100% local in your browser &middot; MIT License</span>
+  </header>
+  <main>
+    <div class="grid">
+      <div class="panel">
+        <h2>Markdown Document</h2>
+        <textarea id="mdInput"># Draft Benchmark Summary
+
+This draft documents 7 retractions across separate sections.
+
+Our solver achieves **over 2x wall-clock speedup** on edge hardware.
+
+| Model | Claim | Status |
+| :--- | :--- | :--- |
+| Baseline A | ~~over 2x wall-clock speedup~~ [RETRACTED] | Audited |
+| Parallel Scan | Supports bptt-free local learning in real time | Active |</textarea>
+      </div>
+      <div class="panel">
+        <h2>retractions.json (Registry)</h2>
+        <textarea id="regInput">{
+  "global_allowed_context": ["~~", "[retracted]", "[narrowed]", "retracted"],
+  "entries": [
+    {
+      "id": "unmatched-batch-speedup",
+      "category": "retraction",
+      "forbidden_patterns": ["over 2x wall-clock speedup"],
+      "replacement": "With matched batch sizes (B=64), latency speedup is 1.06x."
+    },
+    {
+      "id": "local-bptt-free-claim",
+      "category": "retraction",
+      "forbidden_patterns": ["bptt-free local learning"],
+      "replacement": "Parallel scan computes exact reverse-mode BPTT; local path is forward eligibility."
+    },
+    {
+      "id": "synthetic-energy-gap",
+      "category": "retraction",
+      "forbidden_patterns": ["100x energy reduction"],
+      "replacement": "Iso-accuracy energy gain is 1.12x."
+    }
+  ]
+}</textarea>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <button onclick="runScan()">Scan Document</button>
+      <button class="secondary" onclick="applyAutoFix()">Preview Preserve-Don't-Erase Fix</button>
+    </div>
+
+    <div class="results" id="results">Click <strong>Scan Document</strong> to inspect findings.</div>
+  </main>
+
+  <script>
+    function stripMarkdown(s) {
+      return s.replace(/[*_`]/g, "").replace(/\s+/g, " ").toLowerCase();
+    }
+    function scan(md, reg) {
+      const lines = md.split(/\r?\n/);
+      const allowed = (reg.global_allowed_context || ["~~", "[retracted]", "[narrowed]"]).map(x => x.toLowerCase());
+      const entries = reg.entries || [];
+      const canonicalRetractions = entries.filter(e => e.category === "retraction").length;
+      const findings = [];
+
+      lines.forEach((line, idx) => {
+        const isTable = line.trim().startsWith("|");
+        const ctxLines = isTable ? [line] : lines.slice(Math.max(0, idx - 1), Math.min(lines.length, idx + 2));
+        const ctxLow = ctxLines.join("\n").toLowerCase();
+        const normLine = stripMarkdown(line);
+
+        // 1. Retraction residue (with table-row isolation!)
+        for (const entry of entries) {
+          for (const pat of (entry.forbidden_patterns || [])) {
+            if (normLine.includes(pat.toLowerCase())) {
+              const hasLabel = allowed.some(tok => ctxLow.includes(tok));
+              if (!hasLabel) {
+                findings.push({
+                  type: "retraction-residue",
+                  id: entry.id,
+                  line: idx + 1,
+                  matched: pat,
+                  replacement: entry.replacement || "",
+                  snippet: line.trim()
+                });
+              }
+            }
+          }
+        }
+
+        // 2. Canonical retraction count check
+        const m = line.match(/\b(\d+)\s+retractions?\b/i);
+        if (m && parseInt(m[1], 10) !== canonicalRetractions) {
+          findings.push({
+            type: "count-consistency",
+            id: "canonical-retractions",
+            line: idx + 1,
+            matched: m[0],
+            replacement: `Update count to ${canonicalRetractions} retractions (derived from registry).`,
+            snippet: line.trim(),
+            canonical: canonicalRetractions
+          });
+        }
+      });
+      return { findings, canonicalRetractions };
+    }
+
+    function runScan() {
+      const box = document.getElementById("results");
+      let reg;
+      try { reg = JSON.parse(document.getElementById("regInput").value); }
+      catch (e) { box.innerHTML = `<span class="badge fail">JSON ERROR</span> ${e.message}`; return; }
+      const { findings, canonicalRetractions } = scan(document.getElementById("mdInput").value, reg);
+      if (findings.length === 0) {
+        box.innerHTML = `<span class="badge pass">PASS</span> No unlabeled residue or count drift found (canonical retractions: ${canonicalRetractions}).`;
+        return;
+      }
+      box.innerHTML = `<span class="badge fail">FAIL (${findings.length} violations)</span> `
+        + `<span style="color:#8b949e">Canonical retractions: ${canonicalRetractions}</span>`
+        + findings.map(f => `
+          <div class="finding">
+            <strong>[${f.type}]</strong> line ${f.line} (<code>${f.id}</code>)<br/>
+            Matched: <code>${f.matched}</code><br/>
+            Context: <code>${f.snippet.replace(/</g, "&lt;")}</code><br/>
+            <span style="color:#3fb950">Fix: ${f.replacement}</span>
+          </div>`).join("");
+    }
+
+    function applyAutoFix() {
+      let reg;
+      try { reg = JSON.parse(document.getElementById("regInput").value); } catch { return; }
+      const mdEl = document.getElementById("mdInput");
+      const lines = mdEl.value.split(/\r?\n/);
+      const { findings } = scan(mdEl.value, reg);
+      for (const f of findings) {
+        const i = f.line - 1;
+        if (f.type === "count-consistency") {
+          lines[i] = lines[i].replace(/\b\d+(\s+retractions?)\b/i, `${f.canonical}$1`);
+        } else if (f.type === "retraction-residue") {
+          const re = new RegExp(f.matched.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+          lines[i] = lines[i].replace(re, m => `~~${m}~~ [RETRACTED]`);
+        }
+      }
+      mdEl.value = lines.join("\n");
+      runScan();
+    }
+    runScan();
+  </script>
+</body>
+</html>
